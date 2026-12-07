@@ -1,0 +1,2 @@
+prompt,kind,difficulty,option1,option2,option3,option4,correct,explanation,hint
+"What is 25 percent of 80?",mcq,easy,10,15,20,25,2,"One quarter of 80 is 20.","Divide 80 by four."

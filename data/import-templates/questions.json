@@ -1,0 +1,11 @@
+[
+  {
+    "prompt": "What is 25 percent of 80?",
+    "kind": "mcq",
+    "difficulty": "easy",
+    "options": ["10", "15", "20", "25"],
+    "correct": 2,
+    "explanation": "One quarter of 80 is 20.",
+    "hint": "Divide 80 by four."
+  }
+]

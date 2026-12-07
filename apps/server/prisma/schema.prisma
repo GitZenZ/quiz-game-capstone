@@ -1,0 +1,126 @@
+generator client {
+  provider = "prisma-client"
+  output = "../src/generated/prisma"
+}
+
+datasource db {
+  provider = "postgresql"
+}
+
+model Guest {
+  accountId String?   @unique
+  id        String    @id @default(uuid())
+  tokenHash String    @unique
+  name      String
+  avatar    String
+  expiresAt DateTime
+  results   Result[]
+
+  @@index([expiresAt])
+}
+
+model Admin {
+  id           String         @id @default(uuid())
+  username     String         @unique
+  passwordHash String
+  sessions     AdminSession[]
+  audit        AuditLog[]
+}
+
+model AdminSession {
+  tokenHash String   @id
+  adminId   String
+  admin     Admin    @relation(fields: [adminId], references: [id], onDelete: Cascade)
+  expiresAt DateTime
+
+  @@index([expiresAt])
+}
+
+model Category {
+  id       String  @id @default(uuid())
+  name     String
+  slug     String  @unique
+  enabled  Boolean @default(true)
+  topics   Topic[]
+}
+
+model Topic {
+  id         String     @id @default(uuid())
+  categoryId String
+  name       String
+  enabled    Boolean    @default(true)
+  category   Category   @relation(fields: [categoryId], references: [id], onDelete: Restrict)
+  questions  Question[]
+
+  @@unique([categoryId, name])
+}
+
+model Question {
+  id          String   @id @default(uuid())
+  topicId     String
+  topic       Topic    @relation(fields: [topicId], references: [id], onDelete: Restrict)
+  prompt      String
+  fingerprint String   @unique
+  kind        String
+  difficulty  String
+  options     String[]
+  correct     Int
+  explanation String
+  hint        String
+  published   Boolean  @default(false)
+  updatedAt   DateTime @updatedAt
+
+  @@index([topicId, published, difficulty])
+}
+
+model Game {
+  id         String   @id
+  code       String?  @unique
+  hostId     String
+  phase      String
+  snapshot   Json
+  touchedAt  DateTime
+  finishedAt DateTime?
+  results    Result[]
+
+  @@index([phase, touchedAt])
+  @@index([finishedAt])
+}
+
+model Result {
+  gameId      String
+  guestId     String
+  game        Game     @relation(fields: [gameId], references: [id], onDelete: Cascade)
+  guest       Guest    @relation(fields: [guestId], references: [id], onDelete: Cascade)
+  name        String
+  score       Float
+  correct     Int
+  wrong       Int
+  unattempted Int
+  recovered   Int
+  rank        Int
+  status      String
+  finishedAt  DateTime
+
+  @@id([gameId, guestId])
+  @@index([guestId, finishedAt])
+}
+
+model AuditLog {
+  id        String   @id @default(uuid())
+  adminId   String
+  admin     Admin    @relation(fields: [adminId], references: [id], onDelete: Cascade)
+  action    String
+  target    String
+  createdAt DateTime @default(now())
+
+  @@index([createdAt])
+}
+
+model ImportJob {
+  id        String   @id @default(uuid())
+  format    String
+  published Int
+  rejected  Json
+  createdAt DateTime @default(now())
+}

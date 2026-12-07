@@ -1,0 +1,26 @@
+{
+  "name": "quiz-game",
+  "private": true,
+  "type": "module",
+  "engines": { "node": "^22.12 || ^24 || ^25 || ^26" },
+  "workspaces": ["apps/*", "packages/*"],
+  "scripts": {
+    "dev": "concurrently -k -n server,web \"npm run dev -w @quiz/server\" \"npm run dev -w @quiz/web\"",
+    "generate": "npm run generate -w @quiz/server",
+    "db:migrate": "npm run migrate -w @quiz/server",
+    "db:seed": "npm run seed -w @quiz/server",
+    "admin:create": "npm run admin:create -w @quiz/server",
+    "typecheck": "tsc --noEmit",
+    "build": "npm run typecheck && npm run build -w @quiz/web",
+    "start": "npm run start -w @quiz/server",
+    "test": "vitest run",
+    "test:e2e": "playwright test"
+  },
+  "devDependencies": {
+    "@playwright/test": "^1.58.0",
+    "@types/node": "^24.0.0",
+    "concurrently": "^9.2.0",
+    "typescript": "~5.9.0",
+    "vitest": "^4.0.0"
+  }
+}
