@@ -11,7 +11,7 @@ import { loadPool } from './bank.js'
 import { drawQuestions } from './decks.js'
 import { db } from './db.js'
 import { BOT_ID, LOBBY_MS, advance, answer, eliminate, finish, newGame, newPlayer, playRps, recover, roomName, start, useLifeline, type Game } from './engine.js'
-import type { Prisma } from './generated/prisma/client.js'
+import type { Prisma } from '@prisma/client'
 import { viewGame } from './game-view.js'
 import { invariant } from './http.js'
 

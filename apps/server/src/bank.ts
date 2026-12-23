@@ -5,7 +5,7 @@ import { difficulties, questionInput, type Category, type Difficulty, type Quest
 import { db } from './db.js'
 import { requireAdmin } from './auth.js'
 import { HttpError, invariant } from './http.js'
-import type { Prisma } from './generated/prisma/client.js'
+import type { Prisma } from '@prisma/client'
 
 export const fingerprint = (prompt: string) => prompt.normalize('NFKC').trim().toLowerCase().replace(/[^\p{L}\p{N}]+/gu, ' ').trim()
 const label = z.string().trim().min(2).max(90)
