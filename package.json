@@ -11,7 +11,7 @@
     "db:seed": "npm run seed -w @quiz/server",
     "admin:create": "npm run admin:create -w @quiz/server",
     "typecheck": "tsc --noEmit",
-    "build": "npm run typecheck && npm run build -w @quiz/web",
+    "build": "npm run generate && npm run typecheck && npm run build -w @quiz/web",
     "start": "npm run start -w @quiz/server",
     "test": "vitest run",
     "test:e2e": "playwright test"
