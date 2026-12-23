@@ -28,7 +28,7 @@ export async function accountPlayer(header?: string) {
 }
 export function playerRouter(disconnect: (id: string) => void) {
   const router = Router()
-  router.use(rateLimit({ windowMs: 60000, limit: 40 }))
+  router.use(rateLimit({ windowMs: 60000, limit: 40, validate: { forwardedHeader: !process.env.VERCEL } }))
   router.all('/{*method}', async (req, res) => {
     const method = req.path.slice(1)
     const callback = method === 'callback' && req.method === 'GET'

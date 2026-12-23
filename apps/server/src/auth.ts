@@ -102,7 +102,7 @@ export function authRouter(onProfile: (id: string, avatar: string) => Promise<vo
     }
     res.json(guest ? profile(guest) : null)
   })
-  router.post('/guest', rateLimit({ windowMs: 60_000, limit: 100 }), async (req, res) => {
+  router.post('/guest', rateLimit({ windowMs: 60_000, limit: 100, validate: { forwardedHeader: !process.env.VERCEL } }), async (req, res) => {
     const data = profileInput.parse(req.body)
     const existing = await accountPlayer(req.headers.cookie) ?? await guestFor(readGuestToken(req))
     const expiresAt = new Date(Date.now() + GUEST_TTL)
@@ -117,7 +117,7 @@ export function authRouter(onProfile: (id: string, avatar: string) => Promise<vo
     const guest = await db.guest.create({ data: { ...data, tokenHash: digest(raw), expiresAt } })
     res.status(201).json({ ...profile(guest), ...setToken(req, res, guestCookie, raw, GUEST_TTL) })
   })
-  router.post('/admin/login', rateLimit({ windowMs: 15 * 60_000, limit: 12 }), async (req, res) => {
+  router.post('/admin/login', rateLimit({ windowMs: 15 * 60_000, limit: 12, validate: { forwardedHeader: !process.env.VERCEL } }), async (req, res) => {
     const { username, password } = credentials.parse(req.body)
     const admin = await db.admin.findUnique({ where: { username } })
     const valid = await matches(password, admin?.passwordHash ?? dummyHash)

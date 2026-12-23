@@ -22,6 +22,7 @@ const origins = new Set(process.env.PUBLIC_ORIGIN ? [new URL(process.env.PUBLIC_
   'http://127.0.0.1:5173', 'http://localhost:5173', 'http://127.0.0.1:' + port, 'http://localhost:' + port,
 ])
 const originAllowed = (origin?: string) => !origin || origins.has(origin)
+if (process.env.VERCEL || process.env.RENDER) app.set('trust proxy', 1)
 app.disable('x-powered-by')
 app.use(helmet({ contentSecurityPolicy: {
   directives: { upgradeInsecureRequests: process.env.PUBLIC_ORIGIN?.startsWith('https:') ? [] : null, connectSrc: ["'self'"] },
@@ -35,7 +36,12 @@ app.use('/api/v1', (req, _res, next) => {
   next()
 })
 app.use(express.json({ limit: '850kb' }), cookieParser())
-app.use('/api/v1', rateLimit({ windowMs: 60_000, limit: 1800, message: { error: 'Too many requests. Try again in a minute.' } }))
+app.use('/api/v1', rateLimit({
+  windowMs: 60_000,
+  limit: 1800,
+  message: { error: 'Too many requests. Try again in a minute.' },
+  validate: { forwardedHeader: !process.env.VERCEL },
+}))
 app.get('/api/v1/health', async (_req, res) => {
   await db.$queryRaw`SELECT 1`
   res.json({ status: 'ok' })
