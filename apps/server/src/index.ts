@@ -99,7 +99,8 @@ io.on('connection', socket => {
 games.events.on('view', (id, view) => io.to(id).emit('game:view', view))
 games.events.on('removed', (id, gameId) => io.to(id).emit('game:removed', gameId))
 
-server.listen(port, process.env.HOST ?? '127.0.0.1', () => console.log('Quiz Game API listening on port ' + port))
+const host = process.env.HOST ?? (process.env.RENDER ? '0.0.0.0' : '127.0.0.1')
+server.listen(port, host, () => console.log(`Quiz Game API listening on ${host}:${port}`))
 let stopping = false
 for (const signal of ['SIGINT', 'SIGTERM'] as const) {
   process.once(signal, () => {
