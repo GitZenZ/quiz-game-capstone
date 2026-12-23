@@ -1,10 +1,12 @@
 import { useEffect, useState, type FormEvent } from 'react'
 import { Link } from 'react-router'
+import { Github } from 'lucide-react'
 import { api, message, request } from '../api'
 import { Button } from '../components/button'
 import { ErrorNotice } from '../components/common'
 
 type Mode = 'Sign in' | 'Create account' | 'Verify email' | 'Forgot password' | 'Reset password'
+type SocialProvider = 'google' | 'github'
 export function AccountPage({ embedded = false }: { embedded?: boolean } = {}) {
   const [mode, setMode] = useState<Mode>('Sign in')
   const [email, setEmail] = useState('')
@@ -18,7 +20,7 @@ export function AccountPage({ embedded = false }: { embedded?: boolean } = {}) {
   useEffect(() => {
     const params = new URLSearchParams(location.search)
     if (params.has('complete')) void finish().catch(e => setError(message(e)))
-    else if (params.has('failed')) setError('Google sign-in could not finish. Please try again.')
+    else if (params.has('failed')) setError('Social sign-in could not finish. Please try again.')
     else void api.guest().then(player => setSigned(!!player?.signedIn)).catch(e => setError(message(e)))
   }, [])
   async function run(action: () => Promise<void>) {
@@ -39,6 +41,12 @@ export function AccountPage({ embedded = false }: { embedded?: boolean } = {}) {
       else { setMode(mode === 'Forgot password' ? 'Reset password' : 'Verify email'); setNotice('Check your inbox for the code.') }
     })
   }
+  function signInSocial(provider: SocialProvider) {
+    void run(async () => {
+      const data = await request<{ url: string }>('/player/sign-in/social', 'POST', { provider })
+      location.assign(data.url)
+    })
+  }
   const Container = embedded ? 'div' : 'main'
   const Heading = embedded ? 'h3' : 'h1'
   return <Container className={embedded ? undefined : "page"}><section className={embedded ? "stack" : "panel stack"}>{!embedded && <Link to="/">Back to Quiz Game</Link>}
@@ -50,10 +58,8 @@ export function AccountPage({ embedded = false }: { embedded?: boolean } = {}) {
       {mode !== 'Verify email' && mode !== 'Forgot password' && <label>{mode === 'Reset password' ? 'New password' : 'Password'}<input required type="password" autoComplete={mode === 'Sign in' ? 'current-password' : 'new-password'} value={password} onChange={e => setPassword(e.target.value)} /></label>}
       <Button disabled={busy}>{mode === 'Forgot password' ? 'Send reset code' : mode}</Button>
     </form>
-    <Button variant="outline" disabled={busy} onClick={() => void run(async () => {
-      const data = await request<{url: string}>('/player/sign-in/social', 'POST', {})
-      location.assign(data.url)
-    })}>Continue with Google</Button>
+    <Button variant="outline" disabled={busy} onClick={() => signInSocial('google')}>Continue with Google</Button>
+    <Button variant="outline" disabled={busy} onClick={() => signInSocial('github')}><Github size={17} /> Continue with GitHub</Button>
     <div className="segmented">{(['Sign in', 'Create account', 'Forgot password', 'Verify email'] as const).filter(m => m !== mode).map(m =>
       <Button variant="outline" disabled={busy} key={m} onClick={() => { setMode(m); setPassword(''); setNotice(''); setError('') }}>{m}</Button>)}</div></>}
     {notice && <p role="status">{notice}</p>}<ErrorNotice error={error} /></section></Container>

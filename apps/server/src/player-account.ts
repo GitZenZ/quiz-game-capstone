@@ -6,6 +6,7 @@ import { HttpError } from './http.js'
 
 const sessionName = '__Secure-neon-auth.session_token'
 const methods = new Set(['sign-up/email', 'sign-in/email', 'sign-in/social', 'sign-out', 'email-otp/verify-email', 'email-otp/request-password-reset', 'email-otp/reset-password'])
+const socialLoginInput = z.object({ provider: z.enum(['google', 'github']) })
 function cookies(header = '') {
   return header.split(/;\s*/).filter(part => /^__Secure-neon-auth\.[\w.-]+=/.test(part)).join('; ')
 }
@@ -34,7 +35,9 @@ export function playerRouter(disconnect: (id: string) => void) {
     const callback = method === 'callback' && req.method === 'GET'
     if (!callback && (req.method !== 'POST' || !methods.has(method))) throw new HttpError(404, 'Unknown account action.')
     const origin = process.env.PUBLIC_ORIGIN || req.get('origin') || 'http://localhost:3001'
-    const body = method === 'sign-in/social' ? { provider: 'google', callbackURL: origin + '/api/v1/player/callback', disableRedirect: true } : req.body
+    const body = method === 'sign-in/social'
+      ? { ...socialLoginInput.parse(req.body), callbackURL: origin + '/api/v1/player/callback', disableRedirect: true }
+      : req.body
     const url = new URL(base() + '/' + (callback ? 'get-session' : method))
     if (callback) url.searchParams.set('neon_auth_session_verifier', z.string().min(1).parse(req.query.neon_auth_session_verifier))
     const player = method === 'sign-out' ? await accountPlayer(req.headers.cookie) : null
@@ -49,7 +52,11 @@ export function playerRouter(disconnect: (id: string) => void) {
     const data = await response.json().catch(() => null)
     if (!response.ok) throw new HttpError(response.status, data?.message || 'Account request failed.')
     if (player) disconnect(player.id)
-    res.json(method === 'sign-in/social' ? { url: data?.url } : { ok: true })
+    if (method === 'sign-in/social') {
+      if (typeof data?.url !== 'string') throw new HttpError(502, 'The identity provider did not return a sign-in URL.')
+      return res.json({ url: data.url })
+    }
+    res.json({ ok: true })
   })
   return router
 }

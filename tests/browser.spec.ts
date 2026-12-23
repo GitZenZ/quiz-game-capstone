@@ -56,6 +56,25 @@ test('mobile viewport, persisted theme and guest, computer quiz, browser Back, a
   await expect(page.getByRole('button', { name: 'Computer tester' })).toBeVisible()
 })
 
+test('GitHub sign-in sends its provider and rejects unsupported social providers', async ({ page }) => {
+  let requestedProvider: unknown
+  await page.route('**/api/v1/player/sign-in/social', async route => {
+    requestedProvider = route.request().postDataJSON().provider
+    await route.fulfill({
+      status: 200,
+      contentType: 'application/json',
+      body: JSON.stringify({ url: '/account?oauth=github' }),
+    })
+  })
+  await page.goto('/account')
+  await page.getByRole('button', { name: 'Continue with GitHub' }).click()
+  await page.waitForURL('**/account?oauth=github')
+  expect(requestedProvider).toBe('github')
+
+  const unsupported = await page.request.post(path + '/player/sign-in/social', { data: { provider: 'twitter' } })
+  expect(unsupported.status()).toBe(400)
+})
+
 test('two independent browsers share a clock, reconnect, retain scores, and rematch with a new code', async ({ browser, baseURL }) => {
   const hostContext = await browser.newContext({ baseURL })
   const guestContext = await browser.newContext({ baseURL })
