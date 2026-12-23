@@ -47,7 +47,7 @@ app.use('/api/v1/admin', bankRouter)
 app.use('/api/v1/games', gamesRouter(games))
 app.use('/api', (_req, res) => res.status(404).json({ error: 'API endpoint not found.' }))
 
-const clientDir = fileURLToPath(new URL('../../web/dist/', import.meta.url))
+const clientDir = fileURLToPath(new URL('../../../public/', import.meta.url))
 if (existsSync(clientDir + 'index.html')) {
   app.use(express.static(clientDir, { index: false }))
   app.get('/{*rest}', (_req, res) => res.sendFile(clientDir + 'index.html'))
@@ -99,8 +99,10 @@ io.on('connection', socket => {
 games.events.on('view', (id, view) => io.to(id).emit('game:view', view))
 games.events.on('removed', (id, gameId) => io.to(id).emit('game:removed', gameId))
 
-const host = process.env.HOST ?? (process.env.RENDER ? '0.0.0.0' : '127.0.0.1')
-server.listen(port, host, () => console.log(`Quiz Game API listening on ${host}:${port}`))
+if (!process.env.VERCEL) {
+  const host = process.env.HOST ?? (process.env.RENDER ? '0.0.0.0' : '127.0.0.1')
+  server.listen(port, host, () => console.log(`Quiz Game API listening on ${host}:${port}`))
+}
 let stopping = false
 for (const signal of ['SIGINT', 'SIGTERM'] as const) {
   process.once(signal, () => {
@@ -110,3 +112,5 @@ for (const signal of ['SIGINT', 'SIGTERM'] as const) {
     void io.close().then(() => db.$disconnect()).then(() => process.exit(0))
   })
 }
+
+export default app
