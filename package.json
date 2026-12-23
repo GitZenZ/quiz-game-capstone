@@ -6,6 +6,7 @@
   "workspaces": ["apps/*", "packages/*"],
   "scripts": {
     "dev": "concurrently -k -n server,web \"npm run dev -w @quiz/server\" \"npm run dev -w @quiz/web\"",
+    "postinstall": "npm run generate",
     "generate": "npm run generate -w @quiz/server",
     "db:migrate": "npm run migrate -w @quiz/server",
     "db:seed": "npm run seed -w @quiz/server",
