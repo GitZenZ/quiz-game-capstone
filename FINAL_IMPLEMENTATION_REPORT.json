@@ -1,0 +1,87 @@
+{
+  "project": "Quiz Game with Lifeline Recovery and Score Tracking",
+  "report_date": "2026-12-08",
+  "revision": "c775fb620e1ffdf2d75a278b11fbef18d524b75d",
+  "summary": "The local application builds, passes its seven game-rule tests and all four Playwright scenarios, and connects to PostgreSQL. Fresh-database migration ordering and a brittle mobile overflow assertion were corrected during rerun. The last recorded Render deployment timed out during port detection. A successful public deployment remains unverified.",
+  "implementation": [
+    {
+      "area": "Player experience",
+      "behavior": "Players can use a guest avatar profile or open email and Google sign-in inside the profile dialog. Day and night themes, keyboard focus restoration and optional reduced motion support desktop and mobile play.",
+      "source": "apps/web/src/features/profile.tsx"
+    },
+    {
+      "area": "Quiz and scoring",
+      "behavior": "Computer and multiplayer modes use server-controlled 15-second rounds and a three-second answer review. Correct answers earn 2 points, wrong answers deduct 0.25, and skips and timeouts score zero.",
+      "source": "packages/shared/src/index.ts"
+    },
+    {
+      "area": "Lifeline recovery",
+      "behavior": "50:50 removes two choices from an eligible four-option question. Hint reveals a clue and Skip advances the round. After all three are spent, a Rock–Paper–Scissors win lets the player choose a lifeline and animates it back into its slot. One draw allows a retry.",
+      "source": "apps/web/src/features/game.tsx"
+    },
+    {
+      "area": "Multiplayer and history",
+      "behavior": "Rooms support 2–50 players, lobby chat, host controls, reconnect and rematch. The server checkpoints game state in PostgreSQL and retains recent results for seven days. Hosts can inspect participant results for their rooms.",
+      "source": "apps/server/src/games.ts"
+    },
+    {
+      "area": "Accounts and permissions",
+      "behavior": "Neon Auth supports verified player identity and guest-profile linking. Returning players can access the linked profile. Administrative access uses a separate session.",
+      "source": "apps/server/src/auth.ts"
+    },
+    {
+      "area": "Question management",
+      "behavior": "Admins manage questions, topics and categories, validate JSON, CSV and TXT imports, and review rejected rows. The floating Gemini assistant turns supplied notes into drafts for review before publication.",
+      "source": "apps/server/src/bank.ts"
+    }
+  ],
+  "architecture": {
+    "client": "React, Vite and TypeScript with Tailwind and shadcn-style components.",
+    "server": "Express exposes /api/v1. Socket.IO delivers player-specific room updates. A single server process coordinates active rooms.",
+    "storage": "Prisma and Neon PostgreSQL persist questions, profiles, game checkpoints, audit records and results.",
+    "shared": "The TypeScript workspace shares validation, contracts and game rules. The versioned API supports a future mobile client."
+  },
+  "verification": [
+    {
+      "check": "Production build and typecheck",
+      "status": "passed",
+      "evidence": "npm run build completed. Vite issued a size warning for the 682.67 kB main JavaScript bundle before gzip."
+    },
+    {
+      "check": "Unit tests",
+      "status": "passed",
+      "passed": 7,
+      "total": 7,
+      "evidence": "npm test passed all seven cases covering scoring, difficulty progression, deck reuse, timing, lifelines, recovery and computer responses."
+    },
+    {
+      "check": "Local database health",
+      "status": "passed",
+      "evidence": "GET /api/v1/health on the local server returned HTTP 200 with {\"status\":\"ok\"}."
+    },
+    {
+      "check": "Browser interaction checks",
+      "status": "previously_verified",
+      "evidence": "Local Chrome checks confirmed profile sign-in, the admin AI launcher and its generation form, Escape dismissal, focus restoration and reduced-motion behavior at mobile and desktop widths."
+    },
+    {
+      "check": "Playwright regression suite",
+      "status": "passed",
+      "passed": 4,
+      "total": 4,
+      "evidence": "Re-run on an isolated local PostgreSQL database passed all four scenarios in tests/browser.spec.ts: mobile play, two-browser reconnection and rematch, admin imports, and room capacity with 50 socket clients."
+    },
+    {
+      "check": "Managed services end to end",
+      "status": "partially_verified",
+      "evidence": "The Google sign-in handoff and unsigned account-link rejection were checked locally. Completed Google consent, email delivery and reset, and live Gemini draft generation on the public service remain unverified."
+    }
+  ],
+  "deployment": {
+    "target": "Render Free Web Service with existing Neon PostgreSQL",
+    "last_observed_status": "failed_port_detection",
+    "evidence": "Render built the app and found no pending database migrations. The process listened on localhost:3001 and the public port scan timed out.",
+    "local_change": "The ignored local .env now sets HOST=0.0.0.0. Render environment settings are independent.",
+    "release_check": "Set HOST=0.0.0.0 on Render, use the platform PORT, set PUBLIC_ORIGIN and configure the trusted Neon origin for the public URL. Redeploy and confirm /api/v1/health before testing two-player play and authentication."
+  }
+}
