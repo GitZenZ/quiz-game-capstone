@@ -4,7 +4,7 @@ import {
   type ChatMessage, type GameMode, type Lifeline, type Move, type Phase, type Profile,
   type Question, type RpsState, type Score, type Settings,
 } from '@quiz/shared'
-import { invariant } from './http'
+import { invariant } from './http.js'
 
 export const BOT_ID = 'computer'
 export const LOBBY_MS = 30 * 60_000

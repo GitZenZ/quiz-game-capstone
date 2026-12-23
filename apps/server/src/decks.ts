@@ -1,5 +1,5 @@
 import { difficulties, progression, type Question, type Settings } from '@quiz/shared'
-import { invariant } from './http'
+import { invariant } from './http.js'
 
 export function drawQuestions(pool: Question[], settings: Settings, random = Math.random) {
   invariant(pool.length, 409, 'This category has no published questions.')

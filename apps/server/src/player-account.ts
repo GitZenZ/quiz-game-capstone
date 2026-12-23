@@ -1,8 +1,8 @@
 import { Router } from 'express'
 import { rateLimit } from 'express-rate-limit'
 import { z } from 'zod'
-import { db } from './db'
-import { HttpError } from './http'
+import { db } from './db.js'
+import { HttpError } from './http.js'
 
 const sessionName = '__Secure-neon-auth.session_token'
 const methods = new Set(['sign-up/email', 'sign-in/email', 'sign-in/social', 'sign-out', 'email-otp/verify-email', 'email-otp/request-password-reset', 'email-otp/reset-password'])

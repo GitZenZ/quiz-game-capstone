@@ -6,14 +6,14 @@ import {
   RETENTION_MS, lifelines, moves, settingsInput,
   type AvatarId, type GameAction, type GameMode, type HistoryEntry, type Profile, type Settings,
 } from '@quiz/shared'
-import { requireGuest } from './auth'
-import { loadPool } from './bank'
-import { drawQuestions } from './decks'
-import { db } from './db'
-import { BOT_ID, LOBBY_MS, advance, answer, eliminate, finish, newGame, newPlayer, playRps, recover, roomName, start, useLifeline, type Game } from './engine'
-import type { Prisma } from './generated/prisma/client'
-import { viewGame } from './game-view'
-import { invariant } from './http'
+import { requireGuest } from './auth.js'
+import { loadPool } from './bank.js'
+import { drawQuestions } from './decks.js'
+import { db } from './db.js'
+import { BOT_ID, LOBBY_MS, advance, answer, eliminate, finish, newGame, newPlayer, playRps, recover, roomName, start, useLifeline, type Game } from './engine.js'
+import type { Prisma } from './generated/prisma/client.js'
+import { viewGame } from './game-view.js'
+import { invariant } from './http.js'
 
 type Guest = { id: string; name: string; avatar: string }
 const profile = (guest: Guest): Profile => ({ name: guest.name, avatar: guest.avatar as AvatarId })

@@ -1,5 +1,5 @@
 import { REVIEW_MS, type GameView } from '@quiz/shared'
-import { BOT_ID, scoreFor, type Game, type Player } from './engine'
+import { BOT_ID, scoreFor, type Game, type Player } from './engine.js'
 
 export function viewGame(game: Game, player: Player, now = Date.now()): GameView {
   const view: GameView = {

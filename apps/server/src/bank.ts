@@ -2,10 +2,10 @@ import { Router } from 'express'
 import { parse } from 'csv-parse/sync'
 import { z } from 'zod'
 import { difficulties, questionInput, type Category, type Difficulty, type Question } from '@quiz/shared'
-import { db } from './db'
-import { requireAdmin } from './auth'
-import { HttpError, invariant } from './http'
-import type { Prisma } from './generated/prisma/client'
+import { db } from './db.js'
+import { requireAdmin } from './auth.js'
+import { HttpError, invariant } from './http.js'
+import type { Prisma } from './generated/prisma/client.js'
 
 export const fingerprint = (prompt: string) => prompt.normalize('NFKC').trim().toLowerCase().replace(/[^\p{L}\p{N}]+/gu, ' ').trim()
 const label = z.string().trim().min(2).max(90)

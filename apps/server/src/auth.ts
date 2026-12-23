@@ -1,12 +1,12 @@
-import { identity, accountPlayer } from './player-account'
+import { identity, accountPlayer } from './player-account.js'
 import { createHash, randomBytes, scrypt as scryptCallback, timingSafeEqual } from 'node:crypto'
 import { promisify } from 'node:util'
 import { Router, type Request, type Response } from 'express'
 import { rateLimit } from 'express-rate-limit'
 import { z } from 'zod'
 import { profileInput } from '@quiz/shared'
-import { db } from './db'
-import { invariant } from './http'
+import { db } from './db.js'
+import { invariant } from './http.js'
 
 const scrypt = promisify(scryptCallback)
 const DAY = 86_400_000

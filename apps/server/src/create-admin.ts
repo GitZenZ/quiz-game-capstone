@@ -1,5 +1,5 @@
-import { db } from './db'
-import { credentials, passwordHash } from './auth'
+import { db } from './db.js'
+import { credentials, passwordHash } from './auth.js'
 
 const input = credentials.parse({
   username: process.env.QUIZ_ADMIN_USERNAME,

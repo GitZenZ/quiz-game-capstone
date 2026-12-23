@@ -1,4 +1,4 @@
-import { accountPlayer, playerRouter } from './player-account'
+import { accountPlayer, playerRouter } from './player-account.js'
 import { createServer } from 'node:http'
 import { existsSync } from 'node:fs'
 import { fileURLToPath } from 'node:url'
@@ -8,11 +8,11 @@ import helmet from 'helmet'
 import { rateLimit } from 'express-rate-limit'
 import { Server } from 'socket.io'
 import { ZodError } from 'zod'
-import { authRouter, bearer, guestCookie, guestFor } from './auth'
-import { bankRouter, categories } from './bank'
-import { db } from './db'
-import { Games, gamesRouter } from './games'
-import { HttpError } from './http'
+import { authRouter, bearer, guestCookie, guestFor } from './auth.js'
+import { bankRouter, categories } from './bank.js'
+import { db } from './db.js'
+import { Games, gamesRouter } from './games.js'
+import { HttpError } from './http.js'
 
 const games = new Games()
 await games.init()

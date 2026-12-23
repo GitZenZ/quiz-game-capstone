@@ -1,6 +1,6 @@
 import { difficulties, questionInput } from '@quiz/shared'
-import { db } from './db'
-import { fingerprint } from './bank'
+import { db } from './db.js'
+import { fingerprint } from './bank.js'
 
 // Each group has an easy, medium, and hard section separated by a blank line.
 const starter: Record<string, { topic: string; rows: string }> = {
