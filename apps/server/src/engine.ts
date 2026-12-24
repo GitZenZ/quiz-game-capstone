@@ -110,7 +110,7 @@ export function useLifeline(game: Game, player: Player, lifeline: Lifeline, now:
   invariant(player.available.includes(lifeline), 409, 'That lifeline has been used.')
   const question = player.questions[game.round]
   invariant(lifeline !== 'fifty' || question.kind === 'mcq', 409, '50:50 is available on four-option questions.')
-  player.available = player.available.filter(value => value !== lifeline)
+  player.available.splice(player.available.indexOf(lifeline), 1)
   player.usedThisRound = true
   if (lifeline === 'hint') player.hint = question.hint
   if (lifeline === 'skip') answer(game, player, null, now)
@@ -197,7 +197,7 @@ export function advance(game: Game, now: number): boolean {
     return true
   }
   if (game.phase === 'review' && now >= game.deadline) {
-    const eligible = playing(game).filter(player => !player.available.length)
+    const eligible = playing(game).filter(player => !player.available.length || player.wrong > 0 && player.wrong % 3 === 0)
     if (eligible.length && game.round + 1 < game.settings.count) {
       for (const player of eligible) player.rps = { outcome: 'choose', tries: 0 }
       game.phase = 'recovery'
@@ -231,7 +231,7 @@ export function playRps(game: Game, player: Player, choice: Move, now: number, o
 
 export function recover(player: Player, lifeline: Lifeline) {
   invariant(player.rps?.outcome === 'win', 409, 'Win recovery to restore a lifeline.')
-  player.available = [lifeline]
+  player.available.push(lifeline)
   player.recovered++
   player.rps = undefined
 }

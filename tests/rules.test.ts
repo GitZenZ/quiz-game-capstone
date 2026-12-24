@@ -110,6 +110,24 @@ describe('authoritative game engine', () => {
     expect(game.phase).toBe('question')
     expect(game.round).toBe(1)
   })
+  it('offers lifeline recovery after every three wrong answers without replacing unused lifelines', () => {
+    const game = multiplayer()
+    advance(game, BRIEFING_MS)
+    const [host] = game.players
+    host.wrong = 2
+    answer(game, host, 1, BRIEFING_MS + 1)
+    advance(game, game.deadline)
+    advance(game, game.deadline)
+    expect(game.phase).toBe('recovery')
+    expect(host.rps).toMatchObject({ outcome: 'choose', tries: 0 })
+
+    playRps(game, host, 'rock', game.deadline - RECOVERY_MS, 'scissors')
+    recover(host, 'hint')
+    expect(host.available).toEqual(['fifty', 'skip', 'hint', 'hint'])
+    advance(game, game.deadline - 1)
+    useLifeline(game, host, 'hint', game.deadline - 2)
+    expect(host.available).toEqual(['fifty', 'skip', 'hint'])
+  })
   it('applies the computer response after a user answer within three seconds', () => {
     const game = newGame('p1', { name: 'A', avatar: 'nova' }, 'computer', settings, 'Test', null, 0)
     start(game, [Array(4).fill(question()), Array(4).fill(question())], false, 0)
