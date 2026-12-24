@@ -70,6 +70,8 @@ The real-time events are `game:current` on reconnect, `game:view` on updates, an
 
 Run one server process per database. This keeps room scheduling and presence coordinated in a single process while it stores game checkpoints in PostgreSQL. For network deployment, set `PUBLIC_ORIGIN` to the HTTPS origin, proxy HTTP and WebSocket traffic to the server, and keep the database and application port private. No hosted services are required for local use.
 
+For Neon deployments, set `DATABASE_URL` to the pooled connection for application traffic and `DATABASE_URL_UNPOOLED` to the direct connection for Prisma migrations.
+
 ## Verification
 
 ```sh
