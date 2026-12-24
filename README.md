@@ -76,9 +76,9 @@ For Neon deployments, set `DATABASE_URL` to the pooled connection for applicatio
 
 ```sh
 npm run build
-npm test
+TEST_DATABASE_URL=postgresql://USER:PASSWORD@127.0.0.1:55432/quiz_test npm test
 npx playwright install chromium
 TEST_DATABASE_URL=postgresql://USER:PASSWORD@127.0.0.1:55432/quiz_test npm run test:e2e
 ```
 
-Create the dedicated test database first. Playwright uses port 3002, applies migrations and seeds starter questions automatically. It exercises the real app and may add test profiles, questions, and results to that database.
+Create the dedicated local test database first. `npm test` uses it for the serverless room-sharing integration test. Playwright uses port 3002, applies migrations and seeds starter questions automatically. It exercises the real app and may add test profiles, questions, and results to that database.

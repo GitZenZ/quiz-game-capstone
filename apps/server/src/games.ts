@@ -45,6 +45,10 @@ export class Games {
   private chatAt = new Map<string, number>()
   private cleanupTimer?: ReturnType<typeof setInterval>
 
+  private get serverless() {
+    return Boolean(process.env.VERCEL)
+  }
+
   private serial<T>(run: () => T | Promise<T>): Promise<T> {
     const operation = this.queue.then(run)
     this.queue = operation.catch(() => undefined)
@@ -52,6 +56,10 @@ export class Games {
   }
 
   async init() {
+    if (this.serverless) {
+      await this.cleanup()
+      return
+    }
     await this.cleanup()
     const rows = await db.game.findMany({
       where: {
@@ -74,6 +82,31 @@ export class Games {
     }, 15 * 60_000).unref()
   }
 
+  private async lockGuest(tx: Prisma.TransactionClient, id: string) {
+    await tx.$queryRaw`SELECT pg_advisory_xact_lock(hashtext('quiz-game-guest'), hashtext(${id}))::text`
+  }
+
+  private async lockGame(tx: Prisma.TransactionClient, id: string) {
+    const rows = await tx.$queryRaw<{ id: string }[]>`SELECT "id" FROM "Game" WHERE "id" = ${id} FOR UPDATE`
+    return rows.length ? tx.game.findUnique({ where: { id: rows[0].id } }) : null
+  }
+
+  private async lockRoom(tx: Prisma.TransactionClient, code: string) {
+    const rows = await tx.$queryRaw<{ id: string }[]>`SELECT "id" FROM "Game" WHERE "code" = ${code} FOR UPDATE`
+    return rows.length ? tx.game.findUnique({ where: { id: rows[0].id } }) : null
+  }
+
+  private async activeInDatabase(tx: Prisma.TransactionClient, id: string, excluding?: string) {
+    const rows = await tx.game.findMany({
+      where: { phase: { notIn: ['closed', 'finished'] } },
+      select: { snapshot: true },
+    })
+    return rows.some(({ snapshot }) => {
+      const game = snapshot as unknown as Game
+      return game.id !== excluding && game.players.some(player => player.id === id && player.status !== 'left')
+    })
+  }
+
   stop() {
     clearInterval(this.cleanupTimer)
     for (const timer of this.timers.values()) clearTimeout(timer)
@@ -93,6 +126,7 @@ export class Games {
   }
 
   private remember(game: Game) {
+    if (this.serverless) return
     clearTimeout(this.timers.get(game.id))
     this.timers.delete(game.id)
     if (game.phase === 'closed') {
@@ -123,12 +157,12 @@ export class Games {
     }, Math.max(1, at - Date.now())).unref())
   }
 
-  private async tick(game: Game) {
+  private async tick(game: Game, tx?: Prisma.TransactionClient) {
     const updated = structuredClone(game)
     const now = Date.now()
     if (advance(updated, now)) {
       if (updated.phase === 'closed') updated.touchedAt = now
-      await this.commit(updated)
+      await this.commit(updated, tx)
       return updated
     }
     this.remember(game)
@@ -157,21 +191,25 @@ export class Games {
   }
 
   private publish(game: Game) {
-    this.remember(game)
+    if (!this.serverless) this.remember(game)
     for (const player of game.players) {
       if (player.id !== BOT_ID) this.events.emit('view', player.id, viewGame(game, player))
     }
   }
 
-  private async commit(game: Game) {
-    await db.$transaction(tx => this.write(tx, game))
+  private async commit(game: Game, tx?: Prisma.TransactionClient) {
+    if (tx) await this.write(tx, game)
+    else await db.$transaction(transaction => this.write(transaction, game))
     this.publish(game)
   }
 
-  private async code() {
+  private async code(tx?: Prisma.TransactionClient) {
     for (let retry = 0; retry < 10; retry++) {
       const code = 'IITP' + Array.from({ length: 6 }, () => alphabet[randomInt(alphabet.length)]).join('')
-      if (!(await db.game.findUnique({ where: { code }, select: { id: true } }))) return code
+      const existing = tx
+        ? await tx.game.findUnique({ where: { code }, select: { id: true } })
+        : await db.game.findUnique({ where: { code }, select: { id: true } })
+      if (!existing) return code
     }
     throw new Error('Could not allocate a room code.')
   }
@@ -186,6 +224,23 @@ export class Games {
   }
 
   create(guest: Guest, mode: GameMode, settings: Settings) {
+    if (this.serverless) {
+      return this.serial(async () => {
+        const pool = await loadPool(settings.categoryId)
+        return db.$transaction(async tx => {
+          await this.lockGuest(tx, guest.id)
+          invariant(!(await this.activeInDatabase(tx, guest.id)), 409, 'Leave your current game before starting another.')
+          const game = newGame(guest.id, profile(guest), mode, settings, pool.category, mode === 'multiplayer' ? await this.code(tx) : null, Date.now())
+          game.players[0].connected = true
+          if (mode === 'computer') {
+            const picks = game.players.map(() => drawQuestions(pool.questions, game.settings))
+            start(game, picks.map(pick => pick.questions), picks.some(pick => pick.repeats), Date.now())
+          }
+          await this.commit(game, tx)
+          return viewGame(game, game.players[0])
+        })
+      })
+    }
     return this.serial(async () => {
       invariant(!this.active(guest.id), 409, 'Leave your current game before starting another.')
       const pool = await loadPool(settings.categoryId)
@@ -198,6 +253,28 @@ export class Games {
   }
 
   join(guest: Guest, code: string) {
+    if (this.serverless) {
+      return this.serial(() => db.$transaction(async tx => {
+        await this.lockGuest(tx, guest.id)
+        const row = await this.lockRoom(tx, code)
+        invariant(row, 404, 'Room code is invalid or expired.')
+        const current = await this.tick(row.snapshot as unknown as Game, tx)
+        const member = current.players.find(player => player.id === guest.id)
+        if (member && member.status !== 'left' && current.phase !== 'closed') {
+          return viewGame(current, member)
+        }
+        invariant(current.phase === 'lobby', 409, 'This room has already started or closed.')
+        invariant(!(await this.activeInDatabase(tx, guest.id, current.id)), 409, 'Leave your current game before joining another.')
+        invariant(current.players.length < current.settings.capacity, 409, 'This room is full.')
+        const game = structuredClone(current)
+        const player = newPlayer(guest.id, { ...profile(guest), name: roomName(game, guest.name) })
+        player.connected = true
+        game.players.push(player)
+        game.touchedAt = Date.now()
+        await this.commit(game, tx)
+        return viewGame(game, player)
+      }))
+    }
     return this.serial(async () => {
       const found = [...this.rooms.values()].find(room => room.code === code)
       invariant(found, 404, 'Room code is invalid or expired.')
@@ -225,6 +302,24 @@ export class Games {
   }
 
   current(id: string) {
+    if (this.serverless) {
+      return (async () => {
+        const rows = await db.game.findMany({
+          where: {
+            OR: [
+              { phase: { notIn: ['closed', 'finished'] } },
+              { phase: 'finished', finishedAt: { gt: new Date(Date.now() - LOBBY_MS) } },
+            ],
+          },
+          orderBy: { touchedAt: 'desc' },
+          select: { id: true, snapshot: true },
+        })
+        const game = rows.map(row => row.snapshot as unknown as Game).find(room =>
+          room.players.some(player => player.id === id && player.status !== 'left'),
+        )
+        return game ? this.get(id, game.id) : null
+      })()
+    }
     return this.serial(async () => {
       const game = this.active(id) ?? [...this.rooms.values()].reverse().find(room =>
         Date.now() - (room.finishedAt ?? 0) < LOBBY_MS && room.players.some(player => player.id === id && player.status !== 'left'),
@@ -237,6 +332,17 @@ export class Games {
   }
 
   get(id: string, gameId: string) {
+    if (this.serverless) {
+      return this.serial(() => db.$transaction(async tx => {
+        const row = await this.lockGame(tx, gameId)
+        invariant(row, 404, 'Game not found.')
+        const room = row.snapshot as unknown as Game
+        invariant(room.players.some(player => player.id === id), 404, 'Game not found.')
+        const game = await this.tick(room, tx)
+        const player = game.players.find(member => member.id === id)!
+        return viewGame(game, player)
+      }))
+    }
     return this.serial(async () => {
       const room = this.rooms.get(gameId)
       invariant(room && room.players.some(player => player.id === id), 404, 'Game not found.')
@@ -271,6 +377,27 @@ export class Games {
   }
 
   avatar(id: string, avatar: string) {
+    if (this.serverless) {
+      return this.serial(() => db.$transaction(async tx => {
+        await this.lockGuest(tx, id)
+        const rows = await tx.game.findMany({
+          where: { phase: 'lobby' },
+          select: { id: true, snapshot: true },
+          orderBy: { touchedAt: 'desc' },
+        })
+        const current = rows.map(row => row.snapshot as unknown as Game).find(game =>
+          game.players.some(player => player.id === id && player.status !== 'left'),
+        )
+        if (!current) return
+        const row = await this.lockGame(tx, current.id)
+        if (!row) return
+        const game = row.snapshot as unknown as Game
+        const player = game.players.find(member => member.id === id)
+        if (game.phase !== 'lobby' || !player) return
+        player.avatar = avatar as AvatarId
+        await this.commit(game, tx)
+      }))
+    }
     return this.serial(async () => {
       const current = this.active(id)
       if (current?.phase !== 'lobby') return
@@ -281,10 +408,11 @@ export class Games {
   }
 
   run(id: string, gameId: string, action: GameAction) {
-    return this.serial(async () => {
-      const found = this.rooms.get(gameId)
+    const execute = async (tx?: Prisma.TransactionClient) => {
+      const row = tx ? await this.lockGame(tx, gameId) : null
+      const found = tx ? row?.snapshot as unknown as Game | undefined : this.rooms.get(gameId)
       invariant(found && found.players.some(player => player.id === id), 404, 'Game not found.')
-      const game = structuredClone(await this.tick(found))
+      const game = structuredClone(await this.tick(found, tx))
       const player = game.players.find(member => member.id === id)!
       const host = id === game.hostId
       const now = Date.now()
@@ -339,25 +467,40 @@ export class Games {
           invariant(host && game.phase !== 'closed', 403, 'Only the host can close the room.')
           if (!['lobby', 'finished'].includes(game.phase)) {
             finish(game, now)
-            await this.commit(game)
+            await this.commit(game, tx)
           }
           game.phase = 'closed'
           break
         }
         case 'rematch': {
           invariant(host && game.phase === 'finished' && game.mode === 'multiplayer', 403, 'Only the host can create a multiplayer rematch after the game.')
-          invariant(!this.active(id), 409, 'Leave your active game first.')
-          const members = game.players.filter(member => member.status !== 'left' && !this.active(member.id))
+          const hostHasActiveGame = tx
+            ? await this.activeInDatabase(tx, id, game.id)
+            : Boolean(this.active(id))
+          invariant(!hostHasActiveGame, 409, 'Leave your active game first.')
+          const members = []
+          for (const member of game.players) {
+            if (member.status === 'left') continue
+            const hasActiveGame = tx
+              ? await this.activeInDatabase(tx, member.id, game.id)
+              : Boolean(this.active(member.id))
+            if (!hasActiveGame) members.push(member)
+          }
           invariant(members.length <= action.settings.capacity, 409, 'Capacity cannot be below the current player count.')
           const pool = await loadPool(action.settings.categoryId)
-          const next = newGame(id, player, 'multiplayer', action.settings, pool.category, await this.code(), now)
-          next.players = members.map(member => ({ ...newPlayer(member.id, member), connected: !!this.sockets.get(member.id) }))
+          const next = newGame(id, player, 'multiplayer', action.settings, pool.category, await this.code(tx), now)
+          next.players = members.map(member => ({ ...newPlayer(member.id, member), connected: tx ? true : !!this.sockets.get(member.id) }))
           game.phase = 'closed'
           game.touchedAt = now
-          await db.$transaction(async tx => {
+          if (tx) {
             await this.write(tx, game)
             await this.write(tx, next)
-          })
+          } else {
+            await db.$transaction(async transaction => {
+              await this.write(transaction, game)
+              await this.write(transaction, next)
+            })
+          }
           this.publish(game)
           this.publish(next)
           return viewGame(next, next.players.find(member => member.id === id)!)
@@ -385,11 +528,12 @@ export class Games {
         }
       }
       game.touchedAt = now
-      await this.commit(game)
+      await this.commit(game, tx)
       if (removed) this.events.emit('removed', removed, gameId)
-      const latest = game.phase === 'recovery' ? await this.tick(game) : game
+      const latest = game.phase === 'recovery' ? await this.tick(game, tx) : game
       return viewGame(latest, latest.players.find(member => member.id === id) ?? player)
-    })
+    }
+    return this.serial(() => this.serverless ? db.$transaction(tx => execute(tx)) : execute())
   }
 
   async history(id: string, gameId?: string): Promise<HistoryEntry[]> {
