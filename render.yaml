@@ -4,7 +4,7 @@ services:
     runtime: node
     plan: free
     buildCommand: npm ci --include=dev && npm run build
-    preDeployCommand: npm exec --workspace @quiz/server -- prisma migrate resolve --applied 20261208000000_initial && npm exec --workspace @quiz/server -- prisma migrate resolve --applied 20261208000001_link_player_accounts && npm run db:migrate
+    preDeployCommand: npm run db:migrate
     startCommand: npm start
     healthCheckPath: /api/v1/health
     envVars:
